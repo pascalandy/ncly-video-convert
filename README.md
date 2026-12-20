@@ -1,13 +1,34 @@
 # Nicely video convert
 
-Convert one local video with HandBrakeCLI:
+Preview a local video conversion with HandBrakeCLI. The dry run scans the input and checks the destination without encoding or writing an MP4.
 
 ```sh
-ncly video convert clip.mov --dry-run
+ncly video convert clip.mov --dry-run --json
+```
+
+Check that `dry_run` is `true` and `output` points to `clip.converted.mp4` beside the input. If a previous conversion already exists, both the preview and the conversion stop with `CONFIRMATION_REQUIRED` unless you pass `--force`.
+
+Choose one of the next three commands. All three write to the same path. If you change the codec or audio settings, repeat the preview with the same flags first.
+
+Use the defaults for H.264 with audio normalization.
+
+```sh
 ncly video convert clip.mov
 ```
 
-The result is `clip.converted.mp4` beside the input, using HandBrake's built-in `Fast 1080p30` preset. The command encodes on the GPU when the machine has one that HandBrake can use: Apple VideoToolbox on a Mac, or Intel Quick Sync on Linux. Otherwise it encodes on the CPU. It brings the audio to -16 LUFS with ffmpeg. The command preserves the original and publishes the output only after HandBrake succeeds and produces a nonempty regular file.
+To keep HDR in 10-bit H.265, use `--codec h265`.
+
+```sh
+ncly video convert clip.mov --codec h265
+```
+
+To keep the input loudness with H.264, use `--no-normalize`.
+
+```sh
+ncly video convert clip.mov --no-normalize
+```
+
+The command uses HandBrake's built-in `Fast 1080p30` preset. It uses Apple VideoToolbox on a Mac or Intel Quick Sync on Linux when HandBrake can use the GPU. Otherwise it encodes on the CPU. By default, ffmpeg normalizes audio to -16 LUFS. The command preserves the original and publishes the output only after HandBrake succeeds and produces a nonempty regular file.
 
 The command does not request descriptive metadata removal. The output can keep the input's author, capture date, device metadata or location, depending on the input, tool versions and normalization. Do not rely on either retention or removal. Inspect metadata before sharing a converted video:
 
@@ -17,21 +38,23 @@ ffprobe -v error -show_entries format_tags -of default=noprint_wrappers=1 clip.c
 
 An opt-in stripping flag is tracked in [#18](https://github.com/pascalandy/ncly-video-convert/issues/18).
 
-The output is H.264, which plays everywhere. For H.265 in 10 bits, which keeps an HDR video in HDR, or to keep the loudness of the input:
+## Replace an existing output
+
+Review the existing MP4. Preview its replacement without changing it.
 
 ```sh
-ncly video convert clip.mov --codec h265
-ncly video convert clip.mov --no-normalize
+ncly video convert clip.mov --force --dry-run --json
 ```
 
-If the output already exists, review it before replacing it:
+Check that `dry_run` and `overwrite` are both `true`. Run this command only if you want to replace the file at `output` with the default H.264 conversion.
 
 ```sh
-ncly video convert clip.mov --force --dry-run
 ncly video convert clip.mov --force
 ```
 
-A failed conversion keeps the previous output. With Nicely v0.26.1 or later, the command removes staging after errors, timeouts, SIGINT and SIGTERM, including a HandBrake worker that ignores the stop signal. This fixes [nicely#468](https://github.com/pascalandy/nicely/issues/468).
+The command replaces the previous MP4 only after the conversion succeeds. Even with `--force`, it refuses a symbolic link or a hard link to the input as the destination.
+
+With Nicely v0.26.1 or later, the command removes staging after errors, timeouts, SIGINT and SIGTERM, including a HandBrake worker that ignores the stop signal. This fixes [nicely#468](https://github.com/pascalandy/nicely/issues/468).
 
 A dry run checks paths, folder access, HandBrake availability, and the input's video title without encoding. It cannot prove that the whole video decodes or that the folder supports publication. Without `--force`, a new output needs a hard link. With `--force`, publication uses a rename whether or not the output already exists. The JSON answer lists these pending operations as `video_decode` and either `publication.link` or `publication.rename` in `pending_checks`.
 
